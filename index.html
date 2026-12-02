@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>アグリログ - 農作業・栽培記録＆ランキング</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts (Inter & Noto Sans JP) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+    }
+
+    /* ふわっと下から浮き上がるアニメーション */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* モーダル用のズームインアニメーション */
+    @keyframes modalZoomIn {
+      from {
+        opacity: 0;
+        transform: scale(0.92);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    /* ロゴやアイコンのゆらゆらアニメーション */
+    @keyframes gentleFloat {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-4px) rotate(3deg); }
+    }
+
+    /* 保存成功時に舞い上がる絵文字パーティクル */
+    @keyframes particleFly {
+      0% {
+        opacity: 1;
+        transform: translate(0, 0) scale(0.8) rotate(0deg);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(var(--tx), var(--ty)) scale(1.4) rotate(var(--rot));
+      }
+    }
+
+    .animate-fade-up {
+      animation: fadeSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .animate-modal {
+      animation: modalZoomIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .animate-float {
+      animation: gentleFloat 3s ease-in-out infinite;
+    }
+
+    /* ボタンの心地よい押し心地 */
+    .btn-interactive {
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .btn-interactive:hover {
+      transform: translateY(-2px);
+    }
+    .btn-interactive:active {
+      transform: scale(0.96);
+    }
+
+    /* 記録カードのホバー＆出現演出 */
+    .record-card-anim {
+      opacity: 0;
+      animation: fadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .record-card-anim:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px -4px rgba(16, 185, 129, 0.12);
+    }
+
+    .emoji-particle {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      font-size: 1.5rem;
+      animation: particleFly 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-emerald-50/70 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- ヘッダー -->
+  <header class="bg-emerald-700 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-2xl inline-block animate-float">🌱</span>
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight">アグリログ</h1>
+        <span class="hidden sm:inline-block text-xs bg-emerald-800 text-emerald-100 px-2 py-0.5 rounded-full">栽培記録＆ランキング</span>
+      </div>
+
+      <!-- ユーザー認証エリア -->
+      <div id="auth-area" class="flex items-center gap-2">
+        <button id="login-btn" class="btn-interactive bg-white text-emerald-800 hover:bg-emerald-50 font-semibold text-sm px-4 py-2 rounded-lg shadow flex items-center gap-2 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+          </svg>
+          <span>Googleでログイン</span>
+        </button>
+
+        <div id="user-profile" class="hidden flex items-center gap-3">
+          <span id="user-name" class="text-sm font-medium text-emerald-50 truncate max-w-[140px] sm:max-w-[200px]"></span>
+          <button id="logout-btn" class="btn-interactive bg-emerald-800 hover:bg-emerald-900 text-white text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg cursor-pointer">
+            ログアウト
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Firebase未設定時のデモモード案内バナー -->
+  <div id="demo-banner" class="hidden bg-amber-100 border-b border-amber-300 text-amber-900 text-xs sm:text-sm px-4 py-2.5 text-center">
+    <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-center gap-2">
+      <span>⚠️ 現在は<strong>デモモード</strong>です。Googleアカウントで本番ログインするには Firebase 設定を登録してください。</span>
+      <button id="open-config-btn" class="bg-amber-800 hover:bg-amber-900 text-white text-xs font-bold px-3 py-1 rounded-lg cursor-pointer shadow-xs">
+        ⚙️ Firebase設定を入力する
+      </button>
+    </div>
+  </div>
+
+  <!-- Firebase設定入力モーダル（コード編集なしでも本番ログインを試せる機能） -->
+  <div id="config-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="animate-modal bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+          <span>🔥</span> Firebase 本番設定の入力
+        </h3>
+        <button id="close-config-btn" class="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+      </div>
+      <p class="text-xs text-slate-600 mb-3 leading-relaxed">
+        Firebaseコンソールの「プロジェクトの設定」に表示される <code>const firebaseConfig = { ... };</code> の中身をそのまま下に貼り付けて「設定を保存して再読み込み」を押すと、すぐにGoogleログインが使えます！
+      </p>
+      <textarea id="firebase-config-input" rows="7" placeholder='{
+  apiKey: "AIzaSy...",
+  authDomain: "your-app.firebaseapp.com",
+  projectId: "your-app",
+  storageBucket: "your-app.appspot.com",
+  messagingSenderId: "123456789",
+  appId: "1:123456789:web:abcdef"
+}' class="w-full p-3 text-xs font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-50 mb-3"></textarea>
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <button id="reset-config-btn" type="button" class="text-xs text-red-500 hover:underline cursor-pointer">
+          保存済みの設定をクリア
+        </button>
+        <div class="flex gap-2">
+          <button id="cancel-config-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">
+            閉じる
+          </button>
+          <button id="save-config-btn" type="button" class="btn-interactive px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">
+            設定を保存して再読み込み
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知エリア（alert()の代わりに使用） -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- メインコンテンツ -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
+
+    <!-- ログイン前のウェルカム画面 -->
+    <section id="welcome-screen" class="animate-fade-up bg-white rounded-2xl shadow-sm border border-emerald-100 p-6 sm:p-10 text-center my-4">
+      <div class="text-5xl mb-4 inline-block animate-float">🚜🌾</div>
+      <h2 class="text-2xl sm:text-3xl font-bold text-slate-800 mb-3">日々の栽培作業をスマートに記録しよう</h2>
+      <p class="text-slate-600 text-sm sm:text-base max-w-xl mx-auto mb-6 leading-relaxed">
+        種まき・水やり・追肥・収穫などの作業をクラウドに保存。<br class="hidden sm:inline">
+        自分の収穫量の累計確認や、クラスメイトとの作業回数ランキングも楽しめます。
+      </p>
+      <button id="welcome-login-btn" class="btn-interactive bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-xl shadow-md inline-flex items-center gap-2 cursor-pointer">
+        <span>Googleアカウントで始める</span>
+        <span>→</span>
+      </button>
+    </section>
+
+    <!-- ログイン後のダッシュボード -->
+    <div id="dashboard-screen" class="hidden space-y-6">
+
+      <!-- 上部サマリーカード -->
+      <section class="animate-fade-up grid grid-cols-2 gap-3 sm:gap-4">
+        <div class="bg-white rounded-2xl p-4 shadow-xs border border-emerald-100 flex items-center gap-3 transition-transform duration-200 hover:-translate-y-0.5">
+          <div class="bg-emerald-100 text-emerald-700 p-3 rounded-xl text-xl">📋</div>
+          <div>
+            <p class="text-xs text-slate-500 font-medium">総作業回数</p>
+            <p class="text-xl sm:text-2xl font-bold text-slate-800"><span id="stat-count">0</span> <span class="text-xs font-normal text-slate-500">回</span></p>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-xs border border-emerald-100 flex items-center gap-3 transition-transform duration-200 hover:-translate-y-0.5">
+          <div class="bg-amber-100 text-amber-700 p-3 rounded-xl text-xl">🧺</div>
+          <div>
+            <p class="text-xs text-slate-500 font-medium">累計収穫量</p>
+            <p class="text-xl sm:text-2xl font-bold text-slate-800"><span id="stat-harvest">0.0</span> <span class="text-xs font-normal text-slate-500">kg</span></p>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- 左カラム：記録入力フォーム -->
+        <section class="animate-fade-up lg:col-span-5 bg-white rounded-2xl shadow-xs border border-emerald-100 p-5 h-fit" style="animation-delay: 0.08s;">
+          <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
+            <h2 id="form-title" class="text-base font-bold text-emerald-800 flex items-center gap-1.5">
+              <span>📝</span> 新しい栽培記録を追加
+            </h2>
+            <button id="cancel-edit-btn" type="button" class="hidden text-xs text-slate-500 hover:text-slate-700 underline cursor-pointer">
+              編集をキャンセル
+            </button>
+          </div>
+
+          <form id="record-form" class="space-y-3.5">
+            <input type="hidden" id="edit-record-id" value="">
+
+            <div>
+              <label for="crop-name" class="block text-xs font-bold text-slate-700 mb-1">作物名 <span class="text-red-500">*</span></label>
+              <input type="text" id="crop-name" placeholder="例：ミニトマト、コシヒカリ" required
+                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-shadow">
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="work-type" class="block text-xs font-bold text-slate-700 mb-1">作業内容</label>
+                <select id="work-type" class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white transition-shadow">
+                  <option value="種まき・定植">🌱 種まき・定植</option>
+                  <option value="水やり">💧 水やり</option>
+                  <option value="追肥・農薬">🧪 追肥・農薬</option>
+                  <option value="除草・手入れ">✂️ 除草・手入れ</option>
+                  <option value="収穫">🍅 収穫</option>
+                </select>
+              </div>
+              <div>
+                <label for="work-date" class="block text-xs font-bold text-slate-700 mb-1">作業日 <span class="text-red-500">*</span></label>
+                <input type="date" id="work-date" required
+                  class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-shadow">
+              </div>
+            </div>
+
+            <div>
+              <label for="harvest-amount" class="block text-xs font-bold text-slate-700 mb-1">収穫量（kg）<span class="text-slate-400 font-normal">※収穫時のみ任意</span></label>
+              <input type="number" id="harvest-amount" step="0.1" min="0" placeholder="0.0"
+                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-shadow">
+            </div>
+
+            <div>
+              <label for="memo" class="block text-xs font-bold text-slate-700 mb-1">観察メモ・気づき</label>
+              <textarea id="memo" rows="3" placeholder="例：葉の色が濃くなってきた。脇芽を摘み取った。"
+                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-shadow"></textarea>
+            </div>
+
+            <button type="submit" id="submit-btn" class="btn-interactive w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-3 rounded-xl shadow cursor-pointer">
+              クラウドに保存する
+            </button>
+          </form>
+        </section>
+
+        <!-- 右カラム：自分の記録一覧 & ランキング -->
+        <div class="animate-fade-up lg:col-span-7 space-y-6" style="animation-delay: 0.16s;">
+
+          <!-- 自分の記録一覧 -->
+          <section class="bg-white rounded-2xl shadow-xs border border-emerald-100 p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-slate-100">
+              <h2 class="text-base font-bold text-emerald-800 flex items-center gap-1.5">
+                <span>📖</span> 自分の栽培記録
+              </h2>
+              <input type="text" id="filter-crop" placeholder="作物名で絞り込み..."
+                class="text-xs px-3 py-1.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 w-40 sm:w-48 transition-shadow">
+            </div>
+
+            <div id="records-container" class="space-y-3">
+              <!-- JSで記録カードを生成 -->
+            </div>
+          </section>
+
+          <!-- みんなの作業回数ランキング（加点要素） -->
+          <section class="bg-white rounded-2xl shadow-xs border border-emerald-100 p-5">
+            <h2 class="text-base font-bold text-emerald-800 flex items-center gap-1.5 mb-3 pb-2 border-b border-slate-100">
+              <span>🏆</span> みんなの作業回数ランキング TOP5
+            </h2>
+            <p class="text-xs text-slate-500 mb-3">ログインしている全ユーザーの作業回数ランキングです。</p>
+            <ol id="ranking-list" class="space-y-2 text-sm">
+              <!-- JSでランキングを生成 -->
+            </ol>
+          </section>
+
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 削除確認モーダル（confirm()の代わりに使用） -->
+  <div id="delete-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="animate-modal bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl">
+      <h3 class="text-lg font-bold text-slate-800 mb-2">記録を削除しますか？</h3>
+      <p class="text-sm text-slate-600 mb-5">削除したデータは元に戻せません。本当によろしいですか？</p>
+      <div class="flex justify-end gap-2">
+        <button id="modal-cancel-btn" class="btn-interactive px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">
+          キャンセル
+        </button>
+        <button id="modal-confirm-btn" class="btn-interactive px-4 py-2 rounded-xl text-sm font-bold bg-red-600 hover:bg-red-700 text-white cursor-pointer">
+          削除する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- フッター -->
+  <footer class="text-center text-xs text-slate-400 py-4">
+    ２学期「農業と情報」集大成アプリ - アグリログ
+  </footer>
+
+  <!-- Firebase SDK & アプリケーションロジック -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      doc,
+      setDoc,
+      query,
+      where,
+      orderBy,
+      limit,
+      getDocs,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // =========================================================================
+    // ★ 自分の Firebase プロジェクトの設定値をここに貼り付けてください ★
+    // =========================================================================
+    const defaultFirebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    // 画面上の「Firebase設定を入力する」から保存された設定があれば優先して読み込む
+    let firebaseConfig = defaultFirebaseConfig;
+    try {
+      const savedConfig = localStorage.getItem("agrilog_firebase_config");
+      if (savedConfig) {
+        firebaseConfig = JSON.parse(savedConfig);
+      }
+    } catch (e) {
+      console.error("保存済み設定の読み込みエラー:", e);
+    }
+
+    // Firebaseが正しく設定されているかを判定（未設定時はデモモードで動作）
+    const isFirebaseConfigured = firebaseConfig && firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY";
+
+    let app, auth, db, provider;
+    if (isFirebaseConfigured) {
+      app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+      provider = new GoogleAuthProvider();
+    } else {
+      document.getElementById("demo-banner").classList.remove("hidden");
+    }
+
+    // DOM要素の取得
+    const loginBtn = document.getElementById("login-btn");
+    const welcomeLoginBtn = document.getElementById("welcome-login-btn");
+    const logoutBtn = document.getElementById("logout-btn");
+    const userProfile = document.getElementById("user-profile");
+    const userNameSpan = document.getElementById("user-name");
+    const welcomeScreen = document.getElementById("welcome-screen");
+    const dashboardScreen = document.getElementById("dashboard-screen");
+
+    const recordForm = document.getElementById("record-form");
+    const editRecordIdInput = document.getElementById("edit-record-id");
+    const formTitle = document.getElementById("form-title");
+    const submitBtn = document.getElementById("submit-btn");
+    const cancelEditBtn = document.getElementById("cancel-edit-btn");
+
+    const cropNameInput = document.getElementById("crop-name");
+    const workTypeInput = document.getElementById("work-type");
+    const workDateInput = document.getElementById("work-date");
+    const harvestAmountInput = document.getElementById("harvest-amount");
+    const memoInput = document.getElementById("memo");
+
+    const recordsContainer = document.getElementById("records-container");
+    const filterInput = document.getElementById("filter-crop");
+    const statCount = document.getElementById("stat-count");
+    const statHarvest = document.getElementById("stat-harvest");
+    const rankingList = document.getElementById("ranking-list");
+
+    const deleteModal = document.getElementById("delete-modal");
+    const modalCancelBtn = document.getElementById("modal-cancel-btn");
+    const modalConfirmBtn = document.getElementById("modal-confirm-btn");
+
+    // 初期日付に今日をセット
+    workDateInput.valueAsDate = new Date();
+
+    // Firebase設定モーダルの制御
+    const configModal = document.getElementById("config-modal");
+    const openConfigBtn = document.getElementById("open-config-btn");
+    const closeConfigBtn = document.getElementById("close-config-btn");
+    const cancelConfigBtn = document.getElementById("cancel-config-btn");
+    const saveConfigBtn = document.getElementById("save-config-btn");
+    const resetConfigBtn = document.getElementById("reset-config-btn");
+    const configInputArea = document.getElementById("firebase-config-input");
+
+    if (openConfigBtn) {
+      openConfigBtn.addEventListener("click", () => {
+        configModal.classList.remove("hidden");
+      });
+    }
+    [closeConfigBtn, cancelConfigBtn].forEach(btn => {
+      if (btn) btn.addEventListener("click", () => configModal.classList.add("hidden"));
+    });
+    if (resetConfigBtn) {
+      resetConfigBtn.addEventListener("click", () => {
+        localStorage.removeItem("agrilog_firebase_config");
+        location.reload();
+      });
+    }
+    if (saveConfigBtn) {
+      saveConfigBtn.addEventListener("click", () => {
+        const rawText = configInputArea.value.trim();
+        if (!rawText) {
+          showToast("設定コードを入力してください", "error");
+          return;
+        }
+        try {
+          // JSオブジェクト形式（const firebaseConfig = {...};）でもJSON形式でも抽出できるようにパース
+          const match = rawText.match(/\{[\s\S]*\}/);
+          if (!match) throw new Error("波括弧 { ... } が見つかりません");
+          const objStr = match[0]
+            .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+            .replace(/'/g, '"')
+            .replace(/,\s*}/g, '}');
+          const parsed = JSON.parse(objStr);
+          if (!parsed.apiKey || !parsed.projectId) {
+            throw new Error("apiKey と projectId が正しく含まれているか確認してください");
+          }
+          localStorage.setItem("agrilog_firebase_config", JSON.stringify(parsed));
+          location.reload();
+        } catch (err) {
+          showToast("形式エラー: " + err.message, "error");
+        }
+      });
+    }
+
+    let currentUser = null;
+    let allMyRecords = [];
+    let pendingDeleteId = null;
+
+    // デモモード用の初期サンプルデータ
+    let demoRecords = [
+      {
+        id: "demo-1",
+        cropName: "ミニトマト（アイコ）",
+        workType: "収穫",
+        workDate: new Date().toISOString().split("T")[0],
+        harvestAmount: 1.2,
+        memo: "赤く熟した実を収穫。糖度が高そうで良い出来！"
+      },
+      {
+        id: "demo-2",
+        cropName: "コシヒカリ",
+        workType: "水やり",
+        workDate: "2026-11-28",
+        harvestAmount: 0,
+        memo: "水深を確認し、適正水位に調整した。"
+      }
+    ];
+
+    // トースト通知表示関数（alertの代わり）
+    function showToast(message, type = "success") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const bgColor = type === "error" ? "bg-red-600" : "bg-slate-800";
+      toast.className = `animate-fade-up ${bgColor} text-white text-xs sm:text-sm px-4 py-3 rounded-xl shadow-lg transition-all duration-300 pointer-events-auto`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(8px)";
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // 保存成功時にボタンから絵文字が弾けるお祝いアニメーション
+    function triggerHarvestCelebration(targetElement, workType) {
+      const rect = targetElement.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+
+      const emojiMap = {
+        "種まき・定植": ["🌱", "🌿", "✨"],
+        "水やり": ["💧", "💦", "🌱"],
+        "追肥・農薬": ["🧪", "🌿", "✨"],
+        "除草・手入れ": ["✂️", "🍃", "✨"],
+        "収穫": ["🍅", "🌽", "🧺", "🎉"]
+      };
+      const emojis = emojiMap[workType] || ["🌱", "✨", "🍅"];
+
+      for (let i = 0; i < 10; i++) {
+        const span = document.createElement("span");
+        span.className = "emoji-particle";
+        span.textContent = emojis[i % emojis.length];
+        span.style.left = `${centerX}px`;
+        span.style.top = `${centerY}px`;
+
+        const angle = (Math.PI * 2 * i) / 10 + (Math.random() * 0.4 - 0.2);
+        const distance = 60 + Math.random() * 60;
+        span.style.setProperty("--tx", `${Math.cos(angle) * distance}px`);
+        span.style.setProperty("--ty", `${Math.sin(angle) * distance - 40}px`);
+        span.style.setProperty("--rot", `${(Math.random() - 0.5) * 90}deg`);
+
+        document.body.appendChild(span);
+        setTimeout(() => span.remove(), 950);
+      }
+    }
+
+    // 数字のカウントアップアニメーション
+    function animateNumber(element, targetValue, isFloat = false) {
+      const startValue = parseFloat(element.textContent) || 0;
+      const duration = 500;
+      const startTime = performance.now();
+
+      function update(currentTime) {
+        const elapsed = currentTime - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const ease = 1 - Math.pow(1 - progress, 4);
+        const current = startValue + (targetValue - startValue) * ease;
+        element.textContent = isFloat ? current.toFixed(1) : Math.round(current);
+
+        if (progress < 1) {
+          requestAnimationFrame(update);
+        } else {
+          element.textContent = isFloat ? targetValue.toFixed(1) : targetValue;
+        }
+      }
+      requestAnimationFrame(update);
+    }
+
+    // XSS対策用エスケープ関数
+    function escapeHTML(str) {
+      if (!str) return "";
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    // ログイン処理
+    async function handleLogin() {
+      if (!isFirebaseConfigured) {
+        // デモログイン
+        onUserChanged({ uid: "demo-user", displayName: "農業高校 太郎（デモ）" });
+        showToast("デモモードでログインしました！");
+        return;
+      }
+      try {
+        await signInWithPopup(auth, provider);
+        showToast("Googleアカウントでログインしました！");
+      } catch (error) {
+        console.error("ログイン詳細エラー:", error);
+        if (error.code === "auth/unauthorized-domain") {
+          showToast("エラー: Firebaseの「承認済みドメイン」にこのサイトのURLを追加してください！", "error");
+        } else if (error.code === "auth/popup-blocked") {
+          showToast("エラー: ブラウザでポップアップがブロックされました。許可してください。", "error");
+        } else if (error.code === "auth/operation-not-allowed") {
+          showToast("エラー: FirebaseコンソールでGoogleログインを有効にしてください。", "error");
+        } else {
+          showToast("ログインエラー: " + error.message, "error");
+        }
+      }
+    }
+
+    // ログアウト処理
+    async function handleLogout() {
+      if (!isFirebaseConfigured) {
+        onUserChanged(null);
+        showToast("ログアウトしました");
+        return;
+      }
+      await signOut(auth);
+      showToast("ログアウトしました");
+    }
+
+    loginBtn.addEventListener("click", handleLogin);
+    welcomeLoginBtn.addEventListener("click", handleLogin);
+    logoutBtn.addEventListener("click", handleLogout);
+
+    // 認証状態が変わったときの画面切り替え
+    function onUserChanged(user) {
+      currentUser = user;
+      if (user) {
+        loginBtn.classList.add("hidden");
+        userProfile.classList.remove("hidden");
+        userNameSpan.textContent = user.displayName || "ユーザー";
+        welcomeScreen.classList.add("hidden");
+        dashboardScreen.classList.remove("hidden");
+        loadRecords();
+      } else {
+        loginBtn.classList.remove("hidden");
+        userProfile.classList.add("hidden");
+        welcomeScreen.classList.remove("hidden");
+        dashboardScreen.classList.add("hidden");
+        allMyRecords = [];
+        resetFormMode();
+      }
+    }
+
+    if (isFirebaseConfigured) {
+      onAuthStateChanged(auth, (user) => onUserChanged(user));
+    }
+
+    // フォームの保存・更新処理
+    recordForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentUser) return;
+
+      const editId = editRecordIdInput.value;
+      const cropName = cropNameInput.value.trim();
+      const workType = workTypeInput.value;
+      const workDate = workDateInput.value;
+      const harvestAmount = parseFloat(harvestAmountInput.value) || 0;
+      const memo = memoInput.value.trim();
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "保存中...";
+
+      try {
+        if (!isFirebaseConfigured) {
+          // デモモードでの保存・更新
+          if (editId) {
+            const idx = demoRecords.findIndex(r => r.id === editId);
+            if (idx !== -1) {
+              demoRecords[idx] = { ...demoRecords[idx], cropName, workType, workDate, harvestAmount, memo };
+            }
+            showToast("記録を更新しました！（デモ）");
+          } else {
+            demoRecords.unshift({
+              id: "demo-" + Date.now(),
+              cropName, workType, workDate, harvestAmount, memo
+            });
+            showToast("保存しました！（デモ）");
+          }
+        } else {
+          // Firestoreでの保存・更新
+          if (editId) {
+            await updateDoc(doc(db, "records", editId), {
+              cropName,
+              workType,
+              workDate,
+              harvestAmount,
+              memo
+            });
+            showToast("記録を更新しました！");
+          } else {
+            await addDoc(collection(db, "records"), {
+              uid: currentUser.uid,
+              cropName,
+              workType,
+              workDate,
+              harvestAmount,
+              memo,
+              createdAt: serverTimestamp()
+            });
+            showToast("クラウドに保存しました！");
+          }
+        }
+
+        // 保存成功のお祝いエフェクトを発動！
+        triggerHarvestCelebration(submitBtn, workType);
+
+        resetFormMode();
+        await loadRecords();
+      } catch (error) {
+        console.error(error);
+        showToast("保存に失敗しました: " + error.message, "error");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = editRecordIdInput.value ? "変更内容を更新する" : "クラウドに保存する";
+      }
+    });
+
+    // フォームを「新規追加モード」に戻す
+    function resetFormMode() {
+      recordForm.reset();
+      editRecordIdInput.value = "";
+      workDateInput.valueAsDate = new Date();
+      formTitle.innerHTML = `<span>📝</span> 新しい栽培記録を追加`;
+      submitBtn.textContent = "クラウドに保存する";
+      submitBtn.classList.remove("bg-amber-600", "hover:bg-amber-700");
+      submitBtn.classList.add("bg-emerald-600", "hover:bg-emerald-700");
+      cancelEditBtn.classList.add("hidden");
+    }
+
+    cancelEditBtn.addEventListener("click", resetFormMode);
+
+    // 編集モードに切り替える
+    function startEditRecord(record) {
+      editRecordIdInput.value = record.id;
+      cropNameInput.value = record.cropName;
+      workTypeInput.value = record.workType;
+      workDateInput.value = record.workDate;
+      harvestAmountInput.value = record.harvestAmount || "";
+      memoInput.value = record.memo || "";
+
+      formTitle.innerHTML = `<span>✏️</span> 栽培記録を編集中`;
+      submitBtn.textContent = "変更内容を更新する";
+      submitBtn.classList.remove("bg-emerald-600", "hover:bg-emerald-700");
+      submitBtn.classList.add("bg-amber-600", "hover:bg-amber-700");
+      cancelEditBtn.classList.remove("hidden");
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // 自分の記録一覧を取得して表示
+    async function loadRecords() {
+      if (!currentUser) return;
+
+      try {
+        if (!isFirebaseConfigured) {
+          allMyRecords = [...demoRecords];
+        } else {
+          const q = query(
+            collection(db, "records"),
+            where("uid", "==", currentUser.uid)
+          );
+          const snapshot = await getDocs(q);
+          allMyRecords = [];
+          snapshot.forEach((docSnap) => {
+            allMyRecords.push({ id: docSnap.id, ...docSnap.data() });
+          });
+        }
+
+        // 作業日の新しい順に並び替え
+        allMyRecords.sort((a, b) => b.workDate.localeCompare(a.workDate));
+
+        // サマリー（総回数・累計収穫量）のカウントアップ更新
+        animateNumber(statCount, allMyRecords.length, false);
+        const totalHarvest = allMyRecords.reduce((sum, r) => sum + (Number(r.harvestAmount) || 0), 0);
+        animateNumber(statHarvest, totalHarvest, true);
+
+        renderRecordsList();
+        await updateMyRanking(allMyRecords.length, totalHarvest);
+      } catch (error) {
+        console.error(error);
+        showToast("データの読み込みに失敗しました: " + error.message, "error");
+      }
+    }
+
+    function renderRecordsList() {
+      const keyword = filterInput.value.trim().toLowerCase();
+      const filtered = allMyRecords.filter(r => r.cropName.toLowerCase().includes(keyword));
+
+      recordsContainer.innerHTML = "";
+
+      if (filtered.length === 0) {
+        recordsContainer.innerHTML = `
+          <div class="animate-fade-up text-center py-8 text-slate-400 text-sm">
+            ${keyword ? "一致する作物の記録がありません。" : "まだ記録がありません。左のフォームから最初の作業を記録してみましょう！"}
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach((item, idx) => {
+        const card = document.createElement("div");
+        card.className = "record-card-anim border border-slate-200 hover:border-emerald-300 rounded-xl p-4 bg-slate-50/40";
+        card.style.animationDelay = `${Math.min(idx * 0.06, 0.4)}s`;
+
+        const harvestBadge = item.harvestAmount > 0
+          ? `<span class="inline-block bg-amber-100 text-amber-800 text-xs font-bold px-2 py-0.5 rounded-md ml-1">収穫: ${Number(item.harvestAmount).toFixed(1)} kg</span>`
+          : "";
+
+        card.innerHTML = `
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                <span class="bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-0.5 rounded-md">${escapeHTML(item.workType)}</span>
+                <span class="font-bold text-slate-800 text-base">${escapeHTML(item.cropName)}</span>
+                ${harvestBadge}
+              </div>
+              <div class="text-xs text-slate-400">作業日：${escapeHTML(item.workDate)}</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button class="edit-btn btn-interactive text-xs bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-medium px-2.5 py-1 rounded-lg cursor-pointer">
+                編集
+              </button>
+              <button class="delete-btn btn-interactive text-xs bg-white border border-red-200 hover:bg-red-50 text-red-600 font-medium px-2.5 py-1 rounded-lg cursor-pointer">
+                削除
+              </button>
+            </div>
+          </div>
+          <p class="text-sm text-slate-600 mt-2 bg-white p-2.5 rounded-lg border border-slate-100 whitespace-pre-wrap">${escapeHTML(item.memo || "（メモなし）")}</p>
+        `;
+
+        card.querySelector(".edit-btn").addEventListener("click", () => startEditRecord(item));
+        card.querySelector(".delete-btn").addEventListener("click", () => openDeleteModal(item.id));
+
+        recordsContainer.appendChild(card);
+      });
+    }
+
+    filterInput.addEventListener("input", renderRecordsList);
+
+    // 削除確認モーダル制御
+    function openDeleteModal(id) {
+      pendingDeleteId = id;
+      deleteModal.classList.remove("hidden");
+    }
+
+    modalCancelBtn.addEventListener("click", () => {
+      pendingDeleteId = null;
+      deleteModal.classList.add("hidden");
+    });
+
+    modalConfirmBtn.addEventListener("click", async () => {
+      if (!pendingDeleteId) return;
+      const idToDelete = pendingDeleteId;
+      deleteModal.classList.add("hidden");
+      pendingDeleteId = null;
+
+      try {
+        if (!isFirebaseConfigured) {
+          demoRecords = demoRecords.filter(r => r.id !== idToDelete);
+        } else {
+          await deleteDoc(doc(db, "records", idToDelete));
+        }
+        showToast("記録を削除しました");
+        if (editRecordIdInput.value === idToDelete) {
+          resetFormMode();
+        }
+        await loadRecords();
+      } catch (error) {
+        console.error(error);
+        showToast("削除に失敗しました: " + error.message, "error");
+      }
+    });
+
+    // ランキング更新＆取得（加点要素）
+    async function updateMyRanking(count, totalHarvest) {
+      if (!currentUser) return;
+
+      if (!isFirebaseConfigured) {
+        // デモランキング表示
+        const demoRanks = [
+          { displayName: currentUser.displayName, count, totalHarvest, isMe: true },
+          { displayName: "園芸科 花子", count: 14, totalHarvest: 8.5, isMe: false },
+          { displayName: "作物専攻 健太", count: 9, totalHarvest: 5.2, isMe: false }
+        ].sort((a, b) => b.count - a.count);
+
+        renderRankingList(demoRanks);
+        return;
+      }
+
+      try {
+        // 個人情報保護のため、表示名・作業回数・総収穫量のみ保存
+        await setDoc(doc(db, "rankings", currentUser.uid), {
+          displayName: currentUser.displayName || "名無し農家",
+          count: count,
+          totalHarvest: Number(totalHarvest.toFixed(1))
+        });
+
+        const q = query(
+          collection(db, "rankings"),
+          orderBy("count", "desc"),
+          limit(5)
+        );
+        const snapshot = await getDocs(q);
+        const ranks = [];
+        snapshot.forEach((docSnap) => {
+          ranks.push({
+            ...docSnap.data(),
+            isMe: docSnap.id === currentUser.uid
+          });
+        });
+        renderRankingList(ranks);
+      } catch (error) {
+        console.error("ランキング取得エラー:", error);
+      }
+    }
+
+    function renderRankingList(ranks) {
+      rankingList.innerHTML = "";
+      if (ranks.length === 0) {
+        rankingList.innerHTML = `<li class="text-slate-400 text-xs">まだランキングデータがありません</li>`;
+        return;
+      }
+
+      const medals = ["🥇", "🥈", "🥉", "4位", "5位"];
+      ranks.forEach((r, idx) => {
+        const li = document.createElement("li");
+        li.className = `flex items-center justify-between p-2 rounded-lg transition-transform duration-200 hover:translate-x-1 ${r.isMe ? "bg-emerald-50 border border-emerald-200 font-bold text-emerald-900" : "bg-slate-50 text-slate-700"}`;
+        li.innerHTML = `
+          <div class="flex items-center gap-2 truncate">
+            <span class="w-6 text-center font-bold">${medals[idx] || (idx + 1) + "位"}</span>
+            <span class="truncate">${escapeHTML(r.displayName)}</span>
+          </div>
+          <div class="text-xs shrink-0 font-semibold">
+            ${r.count}回 <span class="text-slate-400 font-normal">(${r.totalHarvest || 0}kg)</span>
+          </div>
+        `;
+        rankingList.appendChild(li);
+      });
+    }
+  </script>
+</body>
+</html>
